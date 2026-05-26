@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Noor Afrah - Neon Runner</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: black;
+      color: white;
+    }
+
+    canvas {
+      display: block;
+      background: linear-gradient(to bottom, #050510, #0b0b1f);
+    }
+
+    #landingPage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: radial-gradient(circle at center, #111 0%, #000 70%);
+      z-index: 10;
+      text-align: center;
+    }
+
+    #landingPage h1 {
+      font-size: 4rem;
+      color: #00f7ff;
+      text-shadow: 0 0 20px #00f7ff;
+      animation: pulse 2s infinite;
+    }
+
+    #landingPage p {
+      margin-top: 15px;
+      opacity: 0.8;
+      letter-spacing: 3px;
+    }
+
+    #startBtn {
+      margin-top: 40px;
+      padding: 15px 35px;
+      border: none;
+      background: #00f7ff;
+      color: black;
+      font-size: 1.1rem;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: 0.3s;
+      font-weight: bold;
+    }
+
+    #startBtn:hover {
+      transform: scale(1.08);
+      box-shadow: 0 0 20px #00f7ff;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+
+    #hud {
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      z-index: 5;
+      font-size: 1.2rem;
+      letter-spacing: 1px;
+    }
+
+    #signature {
+      position: absolute;
+      bottom: 12px;
+      right: 15px;
+      opacity: 0.35;
+      font-size: 0.9rem;
+      z-index: 5;
+      letter-spacing: 2px;
+    }
+
+    #gameOver {
+      position: absolute;
+      inset: 0;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      background: rgba(0,0,0,0.8);
+      z-index: 20;
+    }
+
+    #gameOver h2 {
+      font-size: 4rem;
+      color: #ff3c3c;
+      text-shadow: 0 0 20px #ff3c3c;
+    }
+
+    #restartBtn {
+      margin-top: 25px;
+      padding: 15px 30px;
+      background: #00f7ff;
+      border: none;
+      cursor: pointer;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 1rem;
+    }
+
+    #creatorStamp {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      opacity: 0.5;
+      font-size: 0.85rem;
+      z-index: 5;
+      color: #00f7ff;
+    }
+  </style>
+</head>
+<body>
+
+<div id="landingPage">
+  <h1>Noor Afrah welcomes you</h1>
+  <p>AFRAH INTERACTIVE</p>
+  <button id="startBtn">ENTER GAME</button>
+</div>
+
+<div id="hud">
+  Score: <span id="score">0</span><br>
+  High Score: <span id="highScore">0</span>
+</div>
+
+<div id="creatorStamp">Created by Noor Afrah</div>
+<div id="signature">NA STUDIOS</div>
+
+<div id="gameOver">
+  <h2>GAME OVER</h2>
+  <p id="finalScore"></p>
+  <button id="restartBtn">PLAY AGAIN</button>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const landingPage = document.getElementById('landingPage');
+const gameOverScreen = document.getElementById('gameOver');
+const scoreElement = document.getElementById('score');
+const highScoreElement = document.getElementById('highScore');
+const finalScoreElement = document.getElementById('finalScore');
+
+let gameRunning = false;
+let score = 0;
+let speed = 6;
+let obstacles = [];
+let particles = [];
+
+const highScore = localStorage.getItem('na_highscore') || 0;
+highScoreElement.textContent = highScore;
+
+const player = {
+  x: 120,
+  y: canvas.height / 2,
+  width: 50,
+  height: 50,
+  color: '#00f7ff',
+  velocityY: 0
+};
+
+const keys = {};
+
+window.addEventListener('keydown', e => keys[e.key] = true);
+window.addEventListener('keyup', e => keys[e.key] = false);
+
+function createObstacle() {
+  const size = Math.random() * 60 + 30;
+
+  obstacles.push({
+    x: canvas.width + size,
+    y: Math.random() * (canvas.height - size),
+    width: size,
+    height: size,
+    speed: speed,
+    glow: Math.random() > 0.5 ? '#ff3c3c' : '#ff00d4'
+  });
+}
+
+function createParticles(x, y, color) {
+  for (let i = 0; i < 15; i++) {
+    particles.push({
+      x,
+      y,
+      radius: Math.random() * 4,
+      dx: (Math.random() - 0.5) * 6,
+      dy: (Math.random() - 0.5) * 6,
+      life: 40,
+      color
+    });
+  }
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = player.color;
+  ctx.fillStyle = player.color;
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+
+  ctx.fillStyle = 'black';
+  ctx.font = '12px Arial';
+  ctx.fillText('NA', player.x + 12, player.y + 30);
+  ctx.restore();
+}
+
+function updatePlayer() {
+  if (keys['ArrowUp'] || keys['w']) player.y -= 8;
+  if (keys['ArrowDown'] || keys['s']) player.y += 8;
+
+  player.y = Math.max(0, Math.min(canvas.height - player.height, player.y));
+}
+
+function drawObstacles() {
+  obstacles.forEach(obstacle => {
+    ctx.save();
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = obstacle.glow;
+    ctx.fillStyle = obstacle.glow;
+    ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+    ctx.restore();
+  });
+}
+
+function updateObstacles() {
+  obstacles.forEach((obstacle, index) => {
+    obstacle.x -= obstacle.speed;
+
+    if (
+      player.x < obstacle.x + obstacle.width &&
+      player.x + player.width > obstacle.x &&
+      player.y < obstacle.y + obstacle.height &&
+      player.y + player.height > obstacle.y
+    ) {
+      createParticles(player.x + 20, player.y + 20, '#ff3c3c');
+      endGame();
+    }
+
+    if (obstacle.x + obstacle.width < 0) {
+      obstacles.splice(index, 1);
+      score++;
+      scoreElement.textContent = score;
+
+      if (score % 5 === 0) {
+        speed += 0.5;
+      }
+    }
+  });
+}
+
+function drawParticles() {
+  particles.forEach((particle, index) => {
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+    ctx.fillStyle = particle.color;
+    ctx.fill();
+
+    particle.x += particle.dx;
+    particle.y += particle.dy;
+    particle.life--;
+
+    if (particle.life <= 0) {
+      particles.splice(index, 1);
+    }
+  });
+}
+
+function drawBackgroundLines() {
+  ctx.strokeStyle = 'rgba(0,247,255,0.08)';
+
+  for (let i = 0; i < canvas.height; i += 40) {
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(canvas.width, i);
+    ctx.stroke();
+  }
+}
+
+function animate() {
+  if (!gameRunning) return;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  drawBackgroundLines();
+  updatePlayer();
+  drawPlayer();
+  updateObstacles();
+  drawObstacles();
+  drawParticles();
+
+  requestAnimationFrame(animate);
+}
+
+let obstacleInterval;
+
+function startGame() {
+  landingPage.style.display = 'none';
+  gameOverScreen.style.display = 'none';
+
+  score = 0;
+  speed = 6;
+  obstacles = [];
+  particles = [];
+
+  scoreElement.textContent = score;
+
+  player.y = canvas.height / 2;
+
+  gameRunning = true;
+
+  clearInterval(obstacleInterval);
+
+  obstacleInterval = setInterval(() => {
+    createObstacle();
+  }, 900);
+
+  animate();
+}
+
+function endGame() {
+  gameRunning = false;
+  clearInterval(obstacleInterval);
+
+  if (score > highScore) {
+    localStorage.setItem('na_highscore', score);
+    highScoreElement.textContent = score;
+  }
+
+  finalScoreElement.textContent = `Final Score: ${score}`;
+  gameOverScreen.style.display = 'flex';
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+
+window.addEventListener('resize', () => {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+
+ctx.fillStyle = '#00f7ff';
+ctx.font = '20px Arial';
+ctx.fillText('Created by Noor Afrah', 20, canvas.height - 20);
+</script>
+
+</body>
+</html>
